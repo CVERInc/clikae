@@ -262,3 +262,69 @@ _setup_claude_adapter() {
   [ "$status" -eq 0 ] || { echo "locate was narrowed: $output"; false; }
   [[ "$output" == *"agent-99999999-2222-3333-4444-555555555555.jsonl"* ]] || false
 }
+
+# --- adapter_account_label: the account signed in NOW, not one it used to be --
+
+@test "claude account_label: knownAccounts above oauthAccount does not win" {
+  # shellcheck source=/dev/null
+  . "$CLIKAE_TEST_ROOT/lib/adapters/claude.sh"
+  local d="$TEST_HOME/p"; mkdir -p "$d"
+  # The shape Claude Code writes once a config dir has seen a second account:
+  # the previous account is listed first, the live one is in oauthAccount.
+  cat > "$d/.claude.json" <<'JSON'
+{
+  "numStartups": 3,
+  "knownAccounts": {
+    "11111111-1111-4111-8111-111111111111": {
+      "emailAddress": "before@example.com",
+      "organizationName": "before's Organization"
+    },
+    "22222222-2222-4222-8222-222222222222": {
+      "emailAddress": "now@example.com"
+    }
+  },
+  "oauthAccount": {
+    "accountUuid": "22222222-2222-4222-8222-222222222222",
+    "emailAddress": "now@example.com",
+    "organizationName": "a } brace and a \" quote"
+  }
+}
+JSON
+  run adapter_account_label "$d"
+  [ "$status" -eq 0 ]
+  [ "$output" = "now@example.com" ]
+}
+
+@test "claude account_label: oauthAccount without an address is not filled from knownAccounts" {
+  # shellcheck source=/dev/null
+  . "$CLIKAE_TEST_ROOT/lib/adapters/claude.sh"
+  local d="$TEST_HOME/p"; mkdir -p "$d"
+  printf '{"oauthAccount":{"accountUuid":"x","nested":{"a":1}},"knownAccounts":{"k":{"emailAddress":"before@example.com"}}}\n' \
+    > "$d/.claude.json"
+  run adapter_account_label "$d"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+}
+
+@test "claude account_label: compact one-line oauthAccount still reads" {
+  # shellcheck source=/dev/null
+  . "$CLIKAE_TEST_ROOT/lib/adapters/claude.sh"
+  local d="$TEST_HOME/p"; mkdir -p "$d"
+  printf '{"knownAccounts":{"k":{"emailAddress":"before@example.com"}},"oauthAccount":{"emailAddress":"now@example.com"},"mcpServers":{}}\n' \
+    > "$d/.claude.json"
+  run adapter_account_label "$d"
+  [ "$output" = "now@example.com" ]
+}
+
+@test "claude account_label: a file with no oauthAccount key falls back to the first address" {
+  # shellcheck source=/dev/null
+  . "$CLIKAE_TEST_ROOT/lib/adapters/claude.sh"
+  local d="$TEST_HOME/p"; mkdir -p "$d"
+  printf '{"emailAddress": "bare@example.com"}\n' > "$d/.claude.json"
+  run adapter_account_label "$d"
+  [ "$output" = "bare@example.com" ]
+  rm "$d/.claude.json"
+  run adapter_account_label "$d"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+}

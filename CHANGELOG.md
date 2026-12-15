@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A Claude tank is labelled with the account it is signed in to now.** Claude Code keeps a
+  `knownAccounts` list in `.claude.json`, and the label took the first `emailAddress` in the file, so
+  a tank that had been moved to another account could show the account it used to be on. The same
+  label decides which tanks share a usage limit, so those tanks were also grouped with the wrong
+  siblings. The address is now read from inside `oauthAccount` only.
 - **Eleven `grep -q` checks no longer read from a pipe.** Under `pipefail`, a `grep -q` that exits on
   its first match can leave the writer killed by SIGPIPE and turn a match into a failure. They now
   read a here-string or a process substitution, which also clears shellcheck's SC2337.
