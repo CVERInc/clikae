@@ -1507,7 +1507,8 @@ adapter_relay() {
 # to a second account, knownAccounts can sit above oauthAccount and the first
 # match is the account the tank USED to be on. That mislabels the board and,
 # worse, feeds account contagion (limit_tank_dry) the wrong account. Only when
-# the file has no oauthAccount key at all do we fall back to the first match.
+# the file has no oauthAccount key at all do we fall back to the first match:
+# a key that is there but null (signed out) means no account, and prints nothing.
 adapter_account_label() {
   local f="$1/.claude.json"
   [ -f "$f" ] || return 0
@@ -1521,22 +1522,50 @@ adapter_account_label() {
       sub(/^"emailAddress"[[:space:]]*:[[:space:]]*"/, "", v); sub(/"$/, "", v)
       return v
     }
-    { doc = doc $0 "\n" }
-    END {
-      if (!match(doc, /"oauthAccount"[[:space:]]*:[[:space:]]*\{/)) {
-        v = email(doc); if (v != "") print v
-        exit
-      }
-      # Walk to the brace that closes oauthAccount, skipping string contents.
-      start = RSTART + RLENGTH; depth = 1; instr = 0; n = length(doc)
-      for (i = start; i <= n && depth > 0; i++) {
-        c = substr(doc, i, 1)
+    # Walk s from the current brace depth; return the 1-based index just past
+    # the brace that closes oauthAccount, or 0 if it is not closed in s.
+    function walk(s,   i, n, c) {
+      n = length(s)
+      for (i = 1; i <= n; i++) {
+        c = substr(s, i, 1)
         if (instr) { if (c == "\\") i++; else if (c == "\"") instr = 0 }
         else if (c == "\"") instr = 1
         else if (c == "{") depth++
-        else if (c == "}") depth--
+        else if (c == "}") { depth--; if (depth == 0) return i + 1 }
       }
-      v = email(substr(doc, start, i - start)); if (v != "") print v
+      return 0
+    }
+    # state: 0 = oauthAccount key not seen, 1 = inside its object, 2 = done.
+    # Only the object itself is ever held in memory or walked by character, so
+    # a multi-megabyte .claude.json costs one regex pass per line.
+    state == 0 {
+      if (match($0, /"oauthAccount"[[:space:]]*:/)) {
+        seen = 1
+        rest = substr($0, RSTART + RLENGTH)
+        sub(/^[[:space:]]*/, "", rest)
+        if (rest == "") { pending = 1; next }      # value starts on a later line
+        if (substr(rest, 1, 1) != "{") { state = 2; exit }   # null / not an object
+        state = 1; depth = 0; instr = 0; obj = ""; $0 = rest
+      } else if (pending) {
+        rest = $0; sub(/^[[:space:]]*/, "", rest)
+        if (rest == "") next
+        pending = 0
+        if (substr(rest, 1, 1) != "{") { state = 2; exit }
+        state = 1; depth = 0; instr = 0; obj = ""; $0 = rest
+      } else {
+        if (first == "") first = email($0)
+        next
+      }
+    }
+    state == 1 {
+      end = walk($0)
+      if (end) { obj = obj substr($0, 1, end - 1); state = 2; exit }
+      obj = obj $0 "\n"
+    }
+    END {
+      # Truncated file: the object never closed, use what there is of it.
+      if (seen) v = email(obj); else v = first
+      if (v != "") print v
     }
   ' "$f" 2>/dev/null || true
   return 0
