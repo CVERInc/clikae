@@ -82,7 +82,7 @@ else
   tr_="$(find "$root" -path '*/logs/transcript.jsonl' -type f 2>/dev/null | head -1)"
   if [ -z "$tr_" ]; then
     sk 'no transcript.jsonl yet (titles are untested on real data)'
-  elif head -n 1 "$tr_" | grep -q '"content"'; then
+  elif grep -q '"content"' < <(head -n 1 "$tr_"); then
     ok '"content" present on a real transcript'\''s first line'
   else
     no '"content" is not on the first transcript line — titles will come out blank'

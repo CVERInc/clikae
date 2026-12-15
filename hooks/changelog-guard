@@ -59,7 +59,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   # Grep, not a bash loop: the paths can be many and this runs on every push.
   watched="$(printf '%s\n' "$files" | grep -E "$WATCHED_RE" || true)"
   [ -n "$watched" ] || continue
-  printf '%s\n' "$files" | grep -qxF 'CHANGELOG.md' && continue
+  grep -qxF 'CHANGELOG.md' <<<"$files" && continue
 
   offenders="$offenders$(printf '%s\n' "$watched" | head -6)"$'\n'
   extra="$(printf '%s\n' "$watched" | tail -n +7 | grep -c . || true)"

@@ -133,7 +133,7 @@ while IFS= read -r fn; do
   if grep -qE "@${fn}\b" "${DOCS[@]}" 2>/dev/null; then
     grep -qE "set-option.*@${fn}\b" lib/core/tmux.sh 2>/dev/null \
       || say_fail "@$fn — named in a doc as a tmux option, never set in lib/core/tmux.sh"
-    if ! grep -ohE "@?\b${fn}\b" "${DOCS[@]}" 2>/dev/null | grep -qv '^@'; then
+    if ! grep -qv '^@' < <(grep -ohE "@?\b${fn}\b" "${DOCS[@]}" 2>/dev/null); then
       continue
     fi
   fi
