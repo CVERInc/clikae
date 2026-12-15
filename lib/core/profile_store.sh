@@ -148,7 +148,7 @@ transcript_tail_scan() {
   # last line into the next file's first line into one giant awk record,
   # which then matches whichever event happens to come first in that merge —
   # exactly the kind of wrong-event bug this function exists to prevent.
-  # `tail -c` piped straight to `grep -q` never touches a variable, and the
+  # `tail -c` fed straight to `grep -q` never touches a variable, and the
   # final emit below is the same direct `tail -c` transcript_tail itself
   # uses, byte-for-byte including whatever trailing newline the file has.
   while :; do
@@ -157,9 +157,10 @@ transcript_tail_scan() {
       [ "$had_pipefail" -eq 1 ] && set -o pipefail
       return 0
     fi
-    # pipefail is OFF here (see above), so `$?`/the `if` reflect grep's OWN
-    # exit status only — a SIGPIPE-killed `tail` can never flip this.
-    if tail -c "$bytes" "$f" 2>/dev/null | grep -qaE "$pat" 2>/dev/null; then
+    # grep reads `tail` through a process substitution, not a pipe, so the
+    # `if` sees grep's OWN exit status — a SIGPIPE-killed `tail` can never
+    # flip this, with pipefail on or off.
+    if grep -qaE "$pat" 2>/dev/null < <(tail -c "$bytes" "$f" 2>/dev/null); then
       tail -c "$bytes" "$f" 2>/dev/null || true
       [ "$had_pipefail" -eq 1 ] && set -o pipefail
       return 0
@@ -269,7 +270,7 @@ validate_name() {
       ;;
   esac
   # Keep it ASCII-friendly for cross-platform paths. Allow letters, digits, dot, dash, underscore.
-  if ! printf '%s' "$name" | LC_ALL=C grep -Eq '^[A-Za-z0-9._-]+$'; then
+  if ! LC_ALL=C grep -Eq '^[A-Za-z0-9._-]+$' <<<"$name"; then
     log_fail "Invalid $kind name: '$name'. Allowed: A-Z a-z 0-9 . _ -"
   fi
 }
@@ -364,7 +365,7 @@ tank_engine_known() {
   # #61 round-2 P3: $cli comes straight from a directory NAME with no `-e`/`--`
   # guard — a `profiles/-e/` directory makes grep read "$cli" as a second
   # OPTION instead of a pattern and print its own usage banner twice.
-  list_adapters | grep -qxF -e "$cli" && return 0
+  grep -qxF -e "$cli" < <(list_adapters) && return 0
   [ -f "$CLIKAE_LIB/targets/$cli.sh" ]
 }
 

@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Eleven `grep -q` checks no longer read from a pipe.** Under `pipefail`, a `grep -q` that exits on
+  its first match can leave the writer killed by SIGPIPE and turn a match into a failure. They now
+  read a here-string or a process substitution, which also clears shellcheck's SC2337.
 - **`clikae usage codex` distinguishes absent windows from unreadable ones**, including live
   app-server readings, and no longer guesses a window from its position when its duration is missing.
   Historical, per-model and agy group percentages now name the used unit too; older JSON names remain
