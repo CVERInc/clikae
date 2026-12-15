@@ -328,3 +328,46 @@ JSON
   [ "$status" -eq 0 ]
   [ -z "$output" ]
 }
+
+@test "claude account_label: a null oauthAccount is signed out, not the previous account" {
+  # shellcheck source=/dev/null
+  . "$CLIKAE_TEST_ROOT/lib/adapters/claude.sh"
+  local d="$TEST_HOME/p"; mkdir -p "$d"
+  printf '{"knownAccounts":{"k":{"emailAddress":"before@example.com"}},"oauthAccount": null}\n' > "$d/.claude.json"
+  run adapter_account_label "$d"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+  printf '{\n  "knownAccounts": {\n    "k": { "emailAddress": "before@example.com" }\n  },\n  "oauthAccount": null,\n  "x": { "emailAddress": "later@example.com" }\n}\n' > "$d/.claude.json"
+  run adapter_account_label "$d"
+  [ -z "$output" ]
+}
+
+@test "claude account_label: the object may open on the line after its key, or never close" {
+  # shellcheck source=/dev/null
+  . "$CLIKAE_TEST_ROOT/lib/adapters/claude.sh"
+  local d="$TEST_HOME/p"; mkdir -p "$d"
+  printf '{\n  "knownAccounts": { "k": { "emailAddress": "before@example.com" } },\n  "oauthAccount":\n  {\n    "emailAddress": "now@example.com"\n  }\n}\n' > "$d/.claude.json"
+  run adapter_account_label "$d"
+  [ "$output" = "now@example.com" ]
+  # Truncated mid-object: still the live account, and it returns.
+  printf '{\n  "oauthAccount": {\n    "emailAddress": "now@example.com",\n    "organizationName": "cut' > "$d/.claude.json"
+  run adapter_account_label "$d"
+  [ "$output" = "now@example.com" ]
+}
+
+@test "claude account_label: a multi-megabyte .claude.json is read in about a second" {
+  # shellcheck source=/dev/null
+  . "$CLIKAE_TEST_ROOT/lib/adapters/claude.sh"
+  local d="$TEST_HOME/p"; mkdir -p "$d"
+  # ~7 MB, the live account at the very end. Building the whole file into one
+  # awk string took over a minute on macOS awk at this size.
+  {
+    printf '{\n  "knownAccounts": { "k": { "emailAddress": "before@example.com" } },\n  "projects": {\n'
+    awk 'BEGIN { for (i = 0; i < 180000; i++) printf "    \"p%d\": \"padding padding padding\",\n", i }'
+    printf '    "last": "x"\n  },\n  "oauthAccount": {\n    "emailAddress": "now@example.com"\n  }\n}\n'
+  } > "$d/.claude.json"
+  local t0=$SECONDS
+  run adapter_account_label "$d"
+  [ "$output" = "now@example.com" ]
+  [ $((SECONDS - t0)) -le 10 ] || { echo "took $((SECONDS - t0))s"; false; }
+}
