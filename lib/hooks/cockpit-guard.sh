@@ -127,7 +127,7 @@ _ckpt_pick_locale() {
   have="$(locale -a 2>/dev/null | tr '[:upper:]' '[:lower:]' | tr -d '.-')"
   for want in C.UTF-8 en_US.UTF-8; do
     norm="$(printf '%s' "$want" | tr '[:upper:]' '[:lower:]' | tr -d '.-')"
-    if printf '%s\n' "$have" | grep -qx "$norm"; then
+    if grep -qx "$norm" <<<"$have"; then
       printf '%s' "$want"
       return 0
     fi

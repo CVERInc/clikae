@@ -51,12 +51,12 @@ extract_section() {
 
 has_receipt_shape() {
 	# A receipt is a pasted command line plus either a return code or output.
-	printf '%s' "$1" | grep -qE '(^|\n)[[:space:]]*\$ ' &&
-		printf '%s' "$1" | grep -qE 'rc=|EXIT=|回傳|exit [0-9]|→'
+	grep -qE '(^|\n)[[:space:]]*\$ ' <<<"$1" &&
+		grep -qE 'rc=|EXIT=|回傳|exit [0-9]|→' <<<"$1"
 }
 
 declares_no_receipt() {
-	printf '%s' "$1" | grep -qE '收據：?無|無新收據|no receipts|未驗證'
+	grep -qE '收據：?無|無新收據|no receipts|未驗證' <<<"$1"
 }
 
 check_banned() {
@@ -118,7 +118,7 @@ check_report() {
 	# An empty unverified list is not a clean bill of health, it is a claim that
 	# you stopped thinking. Every real artifact has open edges.
 	if [ -n "$(printf '%s' "$unv" | tr -d '[:space:]')" ]; then
-		printf '%s' "$unv" | grep -qE '^\s*[-*]?\s*\[ \]' ||
+		grep -qE '^\s*[-*]?\s*\[ \]' <<<"$unv" ||
 			violation "「還沒驗」欄沒有任何 [ ] 項目（空清單＝沒在想）: $file"
 	fi
 
