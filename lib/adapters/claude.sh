@@ -1497,18 +1497,48 @@ adapter_relay() {
 # Optional hook: a human-readable label for whichever account is logged in to
 # this profile, shown by `clikae list` / `status` so you don't have to remember
 # what "a" vs "b" means. Claude stores the logged-in account in .claude.json as
-# oauthAccount.emailAddress — pull it with grep/sed (no jq/python dependency).
+# oauthAccount.emailAddress — pull it with awk (no jq/python dependency).
 # Prints nothing if the profile hasn't been logged in yet.
+#
+# 🔴 Read the address INSIDE the oauthAccount object, never "the first
+# emailAddress in the file". Claude Code also keeps `knownAccounts` — every
+# account that has ever signed in to this config dir, each with its own
+# emailAddress — and key order is not ours to rely on: once a tank is signed in
+# to a second account, knownAccounts can sit above oauthAccount and the first
+# match is the account the tank USED to be on. That mislabels the board and,
+# worse, feeds account contagion (limit_tank_dry) the wrong account. Only when
+# the file has no oauthAccount key at all do we fall back to the first match.
 adapter_account_label() {
-  local dir="$1" f="$1/.claude.json"
+  local f="$1/.claude.json"
   [ -f "$f" ] || return 0
-  # Real .claude.json is pretty-printed: `"emailAddress": "you@example.com"`
-  # (whitespace after the colon), so tolerate it. And never let a no-match grep
-  # propagate failure up — under the caller's `set -eo pipefail` that would abort
-  # `clikae list` / `status` instead of just showing a dash.
-  grep -oE '"emailAddress"[[:space:]]*:[[:space:]]*"[^"]*"' "$f" 2>/dev/null \
-    | head -n 1 \
-    | sed -E 's/.*:[[:space:]]*"//; s/"$//' || true
+  # Never let a no-match propagate failure up — under the caller's
+  # `set -eo pipefail` that would abort `clikae list` / `status` instead of
+  # just showing a dash.
+  awk '
+    function email(s,   v) {
+      if (!match(s, /"emailAddress"[[:space:]]*:[[:space:]]*"[^"]*"/)) return ""
+      v = substr(s, RSTART, RLENGTH)
+      sub(/^"emailAddress"[[:space:]]*:[[:space:]]*"/, "", v); sub(/"$/, "", v)
+      return v
+    }
+    { doc = doc $0 "\n" }
+    END {
+      if (!match(doc, /"oauthAccount"[[:space:]]*:[[:space:]]*\{/)) {
+        v = email(doc); if (v != "") print v
+        exit
+      }
+      # Walk to the brace that closes oauthAccount, skipping string contents.
+      start = RSTART + RLENGTH; depth = 1; instr = 0; n = length(doc)
+      for (i = start; i <= n && depth > 0; i++) {
+        c = substr(doc, i, 1)
+        if (instr) { if (c == "\\") i++; else if (c == "\"") instr = 0 }
+        else if (c == "\"") instr = 1
+        else if (c == "{") depth++
+        else if (c == "}") depth--
+      }
+      v = email(substr(doc, start, i - start)); if (v != "") print v
+    }
+  ' "$f" 2>/dev/null || true
   return 0
 }
 
