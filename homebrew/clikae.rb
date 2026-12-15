@@ -21,8 +21,8 @@
 class Clikae < Formula
   desc "CLI profile switcher — manage multiple accounts/configs for any CLI"
   homepage "https://github.com/CVERInc/clikae"
-  url "https://github.com/CVERInc/clikae/archive/refs/tags/v0.46.0.tar.gz"
-  sha256 "c4b12c670222c7897b6fd4555a9acf202bdbef292b95ff2fdcb8382f7c2ef065"
+  url "https://github.com/CVERInc/clikae/archive/refs/tags/v0.47.0.tar.gz"
+  sha256 "eaa7d1af410ea9e20349b192bf1714c6611142189f7fa69af66448c0b81f21f8"
   license "MIT"
   head "https://github.com/CVERInc/clikae.git", branch: "main"
 
