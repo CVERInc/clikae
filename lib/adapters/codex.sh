@@ -275,15 +275,31 @@ adapter_burn_knobs_from_args() {
 # setting and misses a quoted key. clikae needs no python anywhere else, so
 # its absence must not break a burn: the profile then reads as undeclared and
 # the burn says why. Never a guess. (-I: no user site, no PYTHON* variables.)
+#
+# Which python: `python3` is not always the newest one. On macOS it is the
+# system's 3.9 while Homebrew installs `python3.13` beside it under that name
+# only, so asking `python3` alone reported every codex profile there as
+# undeclared. _codex_python prints the first of python3, python3.14 … 3.11 on
+# PATH that can import tomllib, or nothing.
+_codex_python() {
+  local c
+  for c in python3 python3.14 python3.13 python3.12 python3.11; do
+    command -v "$c" >/dev/null 2>&1 || continue
+    if "$c" -I -c 'import tomllib' >/dev/null 2>&1; then printf '%s' "$c"; return 0; fi
+  done
+  return 0
+}
+
 _codex_config_root() {
-  local f="$1" out="" rc=0
+  local f="$1" out="" rc=0 py=""
   shift
   # No file and nothing selected: nothing is declared. A profile option alone
   # still names a layer file to read.
   [ -f "$f" ] || [ "$#" -gt 0 ] || return 0
-  if ! command -v python3 >/dev/null 2>&1; then rc=127
+  py="$(_codex_python)"
+  if [ -z "$py" ]; then rc=127
   else
-    out="$(python3 -I -c '
+    out="$("$py" -I -c '
 import os
 import sys
 try:
@@ -400,7 +416,7 @@ if unsure:
   case "$rc" in
     0) [ -z "$out" ] || printf '%s\n' "$out" ;;
     3) printf 'note\t%s\n' "config.toml is not valid TOML (or could not be opened), so it declares nothing here; codex will say what is wrong with it." ;;
-    *) printf 'note\t%s\n' "config.toml was not read: that needs python3 3.11 or newer (for its TOML parser), and none is usable on PATH. Whatever the file declares is reported as undeclared, not guessed. Pass --model / --effort to name them." ;;
+    *) printf 'note\t%s\n' "config.toml was not read: that needs python 3.11 or newer (for its TOML parser), and neither python3 nor python3.11 to python3.14 on PATH is one. Whatever the file declares is reported as undeclared, not guessed. Pass --model / --effort to name them." ;;
   esac
   return 0
 }

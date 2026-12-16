@@ -759,17 +759,47 @@ model_reasoning_effort = "high
   [[ "$output" == *"config.toml is not valid TOML"* ]] || false
 }
 
+@test "codex: a python3 too old for tomllib is passed over for a versioned one beside it (#255)" {
+  # macOS: `python3` is the system 3.9 and Homebrew's newer one is only
+  # `python3.13`. The profile must still be read.
+  local real="" c
+  for c in python3 python3.14 python3.13 python3.12 python3.11; do
+    if command -v "$c" >/dev/null 2>&1 && "$c" -I -c 'import tomllib' >/dev/null 2>&1; then
+      real="$(command -v "$c")"; break
+    fi
+  done
+  [ -n "$real" ] || skip "no python with tomllib on this machine"
+  _stub_engine codex
+  _codex_tank work 'model = "gpt-actual"
+model_reasoning_effort = "high"'
+  # python3 and every versioned name but one refuse; python3.12 is the real one.
+  for c in python3 python3.11 python3.13 python3.14; do
+    printf '#!/bin/sh\nexit 1\n' > "$BATS_TEST_TMPDIR/bin/$c"
+    chmod +x "$BATS_TEST_TMPDIR/bin/$c"
+  done
+  printf '#!/bin/sh\nexec "%s" "$@"\n' "$real" > "$BATS_TEST_TMPDIR/bin/python3.12"
+  chmod +x "$BATS_TEST_TMPDIR/bin/python3.12"
+  run clikae burn codex work --artifact "$A" --prompt 'do it'
+  [ "$status" -eq 0 ]
+  [ "$(_knobs_line)" = "burn codex/work: model gpt-actual (profile), effort high (profile)" ]
+  [[ "$output" != *"config.toml was not read"* ]] || false
+}
+
 @test "codex: with no usable python3 the profile reads as undeclared with the reason, never a guess (#237)" {
   _stub_engine codex
   _codex_tank work 'model = "gpt-actual"
 model_reasoning_effort = "high"'
-  # Ahead of the real one on PATH: a python3 that cannot run anything.
-  printf '#!/bin/sh\nexit 1\n' > "$BATS_TEST_TMPDIR/bin/python3"
-  chmod +x "$BATS_TEST_TMPDIR/bin/python3"
+  # Ahead of the real ones on PATH: every name the reader tries, as a python
+  # that cannot run anything.
+  local py
+  for py in python3 python3.11 python3.12 python3.13 python3.14; do
+    printf '#!/bin/sh\nexit 1\n' > "$BATS_TEST_TMPDIR/bin/$py"
+    chmod +x "$BATS_TEST_TMPDIR/bin/$py"
+  done
   run clikae burn codex work --artifact "$A" --prompt 'do it'
   [ "$status" -eq 0 ]
   [ "$(_knobs_line)" = "burn codex/work: model undeclared, effort undeclared" ]
-  [[ "$output" == *"config.toml was not read: that needs python3 3.11 or newer"* ]] || false
+  [[ "$output" == *"config.toml was not read: that needs python 3.11 or newer"* ]] || false
   # A flag still names what the file could not; the note stays for the other.
   run clikae burn codex work --artifact "$A" --prompt 'do it' --fresh --effort high
   [ "$status" -eq 0 ]

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A codex tank's profile is read on a Mac whose `python3` is the system 3.9.** Reading `config.toml`
+  needs python 3.11 or newer, and only `python3` was asked, so with Homebrew's `python3.13` installed
+  beside it every codex burn reported `model undeclared, effort undeclared`. The reader now takes the
+  first of `python3`, `python3.14` … `python3.11` that has a TOML parser.
+- **The option readers know `claude --allow-account-switch`, `claude accept-program` and agy's
+  `--resume` / `-r`.** The two agy options are aliases for `--conversation` and take its value; a
+  session id given through them is recognized too.
+
 ## [0.47.0] — 2026-12-15
 
 ### Added

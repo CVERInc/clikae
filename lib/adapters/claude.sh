@@ -309,6 +309,7 @@ _CLAUDE_HELP_OPTIONS='
 --add-dir <directories...>
 --agent <agent>
 --agents <json-or-file>
+--allow-account-switch
 --allow-dangerously-skip-permissions
 --allowedTools, --allowed-tools <tools...>
 --append-system-prompt <prompt>
@@ -452,7 +453,7 @@ _CLAUDE_UNLISTED_OPTIONS='
 # The first plain argument that is not an option's value, when it is one of
 # these, is a subcommand: claude reads no option of its own after it. The
 # first line is what `claude --help` lists, the second the ones it does not.
-_CLAUDE_COMMANDS=" agents attach auth auto-mode doctor gateway import install logs mcp plugin plugins purge respawn rm setup-token stop kill ultrareview update upgrade \
+_CLAUDE_COMMANDS=" accept-program agents attach auth auto-mode doctor gateway import install logs mcp plugin plugins purge respawn rm setup-token stop kill ultrareview update upgrade \
 edit-hook import-conversations project rc remote-control rollback sandbox workspace-trust worktree-hook "
 # ASCII control characters, by list: a named class is the C library's and the
 # locale's to define (see lib/adapters/codex.sh).

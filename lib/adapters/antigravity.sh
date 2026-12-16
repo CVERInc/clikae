@@ -67,7 +67,8 @@ adapter_resume_args() {
 adapter_sid_from_args() {
   local prev="" a
   for a in "$@"; do
-    if [ "$prev" = "--conversation" ]; then printf '%s' "$a"; return 0; fi
+    # `--resume` and `-r` are agy's own aliases for --conversation.
+    case "$prev" in --conversation|--resume|-r) printf '%s' "$a"; return 0 ;; esac
     prev="$a"
   done
   return 1
