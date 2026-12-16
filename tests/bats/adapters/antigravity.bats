@@ -549,3 +549,15 @@ assert_agy_title() {
   local n1b; n1b="$(printf '%s\n' "$output" | cut -d$'\037' -f2 | tr -d '\n')"
   [ "$n1b" = "ag-ptr-new" ] || { echo "n=1 (no pointer) gave: [$n1b]"; false; }
 }
+
+@test "antigravity sid_from_args reads the id after --conversation and after agy's aliases for it (#255)" {
+  _setup_agy
+  run adapter_sid_from_args -p hi --conversation abc-1
+  [ "$status" -eq 0 ]; [ "$output" = "abc-1" ]
+  run adapter_sid_from_args --resume abc-2 -p hi
+  [ "$status" -eq 0 ]; [ "$output" = "abc-2" ]
+  run adapter_sid_from_args -r abc-3
+  [ "$status" -eq 0 ]; [ "$output" = "abc-3" ]
+  run adapter_sid_from_args -p hi --model x
+  [ "$status" -ne 0 ]; [ -z "$output" ]
+}

@@ -72,7 +72,7 @@ _BURN_KNOBS_AGY_EFFORTS="low medium high xhigh max"
 # second for the first list (the first was taken as the value), both for the
 # second list. tests/bats/burn-knobs-argv.bats reads the installed
 # `agy --help` and is red when it lists a flag that is in neither.
-_BURN_KNOBS_AGY_VALUE=" add-dir agent conversation effort i input-format json-schema log-file mode model output-format p print print-timeout project prompt prompt-interactive settings "
+_BURN_KNOBS_AGY_VALUE=" add-dir agent conversation effort i input-format json-schema log-file mode model output-format p print print-timeout project prompt prompt-interactive r resume settings "
 _BURN_KNOBS_AGY_BOOL=" c continue dangerously-skip-permissions disable-slash-commands new-project remote-agent remote-control sandbox "
 # ASCII control characters, by list: a named class is the C library's and the
 # locale's to define (see lib/adapters/codex.sh).
